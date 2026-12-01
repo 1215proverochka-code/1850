@@ -14,8 +14,13 @@ jobs:
 
       - name: Unpack 18600.zip
         run: |
-          mkdir -p unpacked-18600
-          unzip -q "18600.zip" -d unpacked-18600
+          if [ -f "unpack-18600.sh" ]; then
+            chmod +x unpack-18600.sh
+            ./unpack-18600.sh
+          else
+            mkdir -p unpacked-18600
+            unzip -q "18600.zip" -d unpacked-18600
+          fi
 
           INNER_DIR=$(find unpacked-18600 -mindepth 1 -maxdepth 1 -type d | head -n 1)
           if [ -n "$INNER_DIR" ] && [ -f "$INNER_DIR/package.json" ]; then
@@ -69,11 +74,29 @@ jobs:
 
           node -e '
             const fs = require("fs");
+
             const rootGradlePath = "android/build.gradle";
-            let rootGradle = fs.readFileSync(rootGradlePath, "utf8");
-            if (!rootGradle.includes("kotlin-gradle-plugin")) {
-              const header = `buildscript {\n    repositories {\n        google()\n        mavenCentral()\n    }\n    dependencies {\n        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.20"\n    }\n}\n\n`;
-              fs.writeFileSync(rootGradlePath, header + rootGradle);
+            if (fs.existsSync(rootGradlePath)) {
+              let rootGradle = fs.readFileSync(rootGradlePath, "utf8");
+              if (!rootGradle.includes("kotlin-gradle-plugin")) {
+                const header = `buildscript {\n    repositories {\n        google()\n        mavenCentral()\n    }\n    dependencies {\n        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.0"\n    }\n}\n\n`;
+                fs.writeFileSync(rootGradlePath, header + rootGradle);
+              }
+            }
+
+            const fsPluginGradlePath = "node_modules/@capacitor/filesystem/android/build.gradle";
+            if (fs.existsSync(fsPluginGradlePath)) {
+              let fsGradle = fs.readFileSync(fsPluginGradlePath, "utf8");
+              if (!fsGradle.includes("kotlin-android")) {
+                fsGradle = "apply plugin: \x27kotlin-android\x27\n" + fsGradle;
+              }
+              if (!fsGradle.includes("kotlin-stdlib")) {
+                fsGradle = fsGradle.replace(
+                  /dependencies\s*\{/,
+                  "dependencies {\n    implementation \"org.jetbrains.kotlin:kotlin-stdlib:2.1.0\""
+                );
+              }
+              fs.writeFileSync(fsPluginGradlePath, fsGradle);
             }
           '
 
