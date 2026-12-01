@@ -1,0 +1,6 @@
+{
+  "name": "18650 Lab — Учёт и анализ АКБ",
+  "description": "Локальный учёт характеристик аккумуляторов 18650 для Android: ручной ввод, распознавание показаний тестера по фото, сравнение по датам и экспорт в CSV и Excel.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
