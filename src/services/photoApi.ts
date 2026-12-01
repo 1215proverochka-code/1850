@@ -98,9 +98,9 @@ async function callGeminiVision(
   mimeType: string,
   prompt: string
 ): Promise<Record<string, unknown>> {
-  const url = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){encodeURIComponent(
-    GEMINI_MODEL
-  )}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+  const modelName = encodeURIComponent(GEMINI_MODEL);
+  const apiKey = encodeURIComponent(GEMINI_API_KEY);
+  const url = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){modelName}:generateContent?key=${apiKey}`;
 
   const res = await fetch(url, {
     method: 'POST',
@@ -371,4 +371,5 @@ export async function analyzeBatteryTablePhoto(
   }
 
   return analyzeBatteryTablePhotoLocally(imageBase64, mimeType);
-}
+          }
+            
