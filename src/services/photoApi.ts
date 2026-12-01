@@ -230,7 +230,8 @@ export async function analyzeBatteryPhoto(
             : null,
       } as PhotoAnalysisResult;
     } catch (err) {
-      console.warn('Gemini single photo fallback:', err);
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new Error(`Gemini: ${msg}`);
     }
   }
 
@@ -314,7 +315,8 @@ export async function analyzeBatteryTablePhoto(
         summary: typeof parsed.summary === 'string' ? parsed.summary : null,
       } as TablePhotoAnalysisResult;
     } catch (err) {
-      console.warn('Gemini table photo fallback:', err);
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new Error(`Gemini: ${msg}`);
     }
   }
 
