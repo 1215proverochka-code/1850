@@ -8,8 +8,10 @@ import {
 } from './localOcr';
 
 const API_BASE_KEY = 'battery_18650_api_url';
-const GEMINI_API_KEY = (import.meta.env.VITE_GEMINI_API_KEY as string | undefined)?.trim() ?? '';
-const ENV_API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() ?? '';
+const GEMINI_API_KEY =
+  (import.meta.env.VITE_GEMINI_API_KEY as string | undefined)?.trim() ?? '';
+const ENV_API_BASE =
+  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() ?? '';
 const GEMINI_MODEL =
   ((import.meta.env.VITE_GEMINI_MODEL as string | undefined)?.trim()) ||
   'gemini-2.5-flash';
@@ -19,7 +21,7 @@ export function getCustomApiBaseUrl(): string {
     const val = localStorage.getItem(API_BASE_KEY)?.trim() ?? '';
     if (val) return val.replace(/\/+$/, '');
   } catch {
-    // ignore
+    // ignore storage errors
   }
   if (ENV_API_BASE) return ENV_API_BASE.replace(/\/+$/, '');
   return '';
@@ -31,7 +33,7 @@ export function setCustomApiBaseUrl(url: string): void {
     if (clean) localStorage.setItem(API_BASE_KEY, clean);
     else localStorage.removeItem(API_BASE_KEY);
   } catch {
-    // ignore
+    // ignore storage errors
   }
 }
 
@@ -69,7 +71,7 @@ function toSafeCellNumber(val: unknown): string | null {
   if (val === null || val === undefined) return null;
   const str = String(val).trim();
   if (!str || str.toLowerCase() === 'null') return null;
-  // Защита от подстановки одиночных цифр с дисплея тестера в номер АКБ
+  // Защита от подстановки случайных одиночных цифр с дисплея тестера (например, "5")
   if (/^\d$/.test(str)) return null;
   return str.slice(0, 32);
 }
@@ -84,7 +86,9 @@ function extractJsonObject(raw: string): Record<string, unknown> {
     return JSON.parse(cleaned) as Record<string, unknown>;
   } catch {
     const match = cleaned.match(/\{[\s\S]*\}/);
-    if (!match) throw new Error('Модель вернула некорректный JSON.');
+    if (!match) {
+      throw new Error('Модель вернула некорректный JSON.');
+    }
     return JSON.parse(match[0]) as Record<string, unknown>;
   }
 }
@@ -195,16 +199,16 @@ export async function analyzeBatteryPhoto(
     try {
       const prompt = [
         'Распознай показания с экрана тестера аккумуляторов 18650 и маркировку аккумулятора на фото.',
-        'Верни ТОЛЬКО JSON без лишнего текста:',
+        'Верни ТОЛЬКО валидный JSON без пояснений и markdown:',
         '{"cellNumber": string|null, "mr": number|null, "voltage": number|null, "w": number|null, "a": number|null, "mah": number|null, "mwh": number|null, "testerMode": string|null, "notes": string|null}',
         'Правила:',
-        '- mr: внутреннее сопротивление в мОм / mR (число, например 57 или 39).',
-        '- voltage: напряжение в V / В (число, например 4.17).',
-        '- w: мощность в W / Вт (число, например 0.58).',
-        '- a: ток в A / А (число, например 0.14).',
+        '- mr: внутреннее сопротивление в мОм / mR (только число, например 57 или 39).',
+        '- voltage: напряжение в V / В (только число, например 4.17).',
+        '- w: мощность в W / Вт (только число, например 0.58).',
+        '- a: ток в A / А (только число, например 0.14).',
         '- mah: ёмкость в mAh / мАч (число).',
         '- mwh: энергия в mWh / мВтч (число).',
-        '- cellNumber: номер/маркировка АКБ ТОЛЬКО если сам аккумулятор с номером явно виден на фото. Если виден только экран тестера или номера нет — строго null. Никогда не записывай цифры с дисплея тестера в cellNumber.',
+        '- cellNumber: номер или маркировка АКБ ТОЛЬКО если сам аккумулятор с номером явно виден на фото. Если виден только экран тестера или номера нет — строго null. Никогда не бери цифры с экрана тестера в cellNumber.',
       ].join('\n');
 
       const parsed = await callGeminiVision(imageBase64, mimeType, prompt);
@@ -285,7 +289,7 @@ export async function analyzeBatteryTablePhoto(
     try {
       const prompt = [
         'Распознай таблицу замеров аккумуляторов 18650 на фото.',
-        'Верни ТОЛЬКО JSON без лишнего текста:',
+        'Верни ТОЛЬКО валидный JSON без пояснений и markdown:',
         '{"rows":[{"cellNumber":string|null,"mr":number|null,"v1":number|null,"v2":number|null,"w":number|null,"a":number|null,"mah":number|null,"mwh":number|null,"notes":string|null}],"detectedColumns":string[],"summary":string|null}',
         'Не подставляй одиночные цифры в cellNumber, если это не явный номер ячейки.',
       ].join('\n');
