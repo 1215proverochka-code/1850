@@ -1,17 +1,93 @@
-#!/usr/bin/env bash
-set -euo pipefail
+name: Build Android APK
 
-ARCHIVE_PATH="18600.zip"
-TARGET_DIR="unpacked-18600"
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
 
-if [ ! -f "$ARCHIVE_PATH" ]; then
-  echo "Архив $ARCHIVE_PATH не найден"
-  exit 1
-fi
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-rm -rf "$TARGET_DIR"
-mkdir -p "$TARGET_DIR"
-unzip -q "$ARCHIVE_PATH" -d "$TARGET_DIR"
+      - name: Unpack 18600.zip
+        run: |
+          chmod +x unpack-18600.sh
+          ./unpack-18600.sh
 
-echo "Распаковано в папку: $TARGET_DIR"
-ls -la "$TARGET_DIR"
+          INNER_DIR=$(find unpacked-18600 -mindepth 1 -maxdepth 1 -type d | head -n 1)
+          if [ -n "$INNER_DIR" ] && [ -f "$INNER_DIR/package.json" ]; then
+            cp -rn "$INNER_DIR"/* .
+            cp -rn "$INNER_DIR"/.[!.]* . 2>/dev/null || true
+          elif [ -f "unpacked-18600/package.json" ]; then
+            cp -rn unpacked-18600/* .
+            cp -rn unpacked-18600/.[!.]* . 2>/dev/null || true
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        run: |
+          ANDROID_SDK_ROOT=$HOME/android-sdk
+          mkdir -p $ANDROID_SDK_ROOT/cmdline-tools
+          curl -sSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o cmdline-tools.zip
+          unzip -q cmdline-tools.zip -d $ANDROID_SDK_ROOT/cmdline-tools
+          mv $ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools $ANDROID_SDK_ROOT/cmdline-tools/latest
+          rm cmdline-tools.zip
+
+          yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_SDK_ROOT --licenses > /dev/null
+          $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_SDK_ROOT \
+            "platform-tools" \
+            "platforms;android-35" \
+            "platforms;android-36" \
+            "build-tools;35.0.0"
+
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+          echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools" >> $GITHUB_PATH
+
+      - name: Install dependencies & build web
+        run: |
+          npm install --legacy-peer-deps
+          npm run build
+
+      - name: Add Capacitor Android & configure Kotlin
+        run: |
+          npm install --legacy-peer-deps @capacitor/core @capacitor/cli @capacitor/android
+          npx cap add android
+
+          node -e '
+            const fs = require("fs");
+            const rootGradlePath = "android/build.gradle";
+            let rootGradle = fs.readFileSync(rootGradlePath, "utf8");
+            if (!rootGradle.includes("kotlin-gradle-plugin")) {
+              const header = `buildscript {\n    repositories {\n        google()\n        mavenCentral()\n    }\n    dependencies {\n        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.20"\n    }\n}\n\n`;
+              fs.writeFileSync(rootGradlePath, header + rootGradle);
+            }
+          '
+
+          npx cap sync android
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          
