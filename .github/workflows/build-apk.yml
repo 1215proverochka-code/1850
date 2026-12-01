@@ -14,8 +14,8 @@ jobs:
 
       - name: Unpack 18600.zip
         run: |
-          chmod +x unpack-18600.sh
-          ./unpack-18600.sh
+          mkdir -p unpacked-18600
+          unzip -q "18600.zip" -d unpacked-18600
 
           INNER_DIR=$(find unpacked-18600 -mindepth 1 -maxdepth 1 -type d | head -n 1)
           if [ -n "$INNER_DIR" ] && [ -f "$INNER_DIR/package.json" ]; then
