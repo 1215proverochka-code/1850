@@ -70,16 +70,11 @@ jobs:
             const fsPluginGradlePath = "node_modules/@capacitor/filesystem/android/build.gradle";
             if (fs.existsSync(fsPluginGradlePath)) {
               let fsGradle = fs.readFileSync(fsPluginGradlePath, "utf8");
+              fsGradle = fsGradle.replace(/^\s*implementation\s+["\x27]org\.jetbrains\.kotlin:kotlin-stdlib:[^"\x27]+["\x27]\s*$/gm, "");
               if (!fsGradle.includes("kotlin-android")) {
                 fsGradle = "apply plugin: \x27kotlin-android\x27\n" + fsGradle;
               }
               fsGradle = fsGradle.replace(/kotlin\s*\{[\s\S]*?\n\}/m, "");
-              if (!fsGradle.includes("kotlin-stdlib")) {
-                fsGradle = fsGradle.replace(
-                  /dependencies\s*\{/,
-                  "dependencies {\n    implementation \"org.jetbrains.kotlin:kotlin-stdlib:2.2.20\""
-                );
-              }
               fs.writeFileSync(fsPluginGradlePath, fsGradle);
             }
           '
