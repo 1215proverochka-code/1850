@@ -67,7 +67,7 @@ jobs:
           npm install --legacy-peer-deps
           npm run build
 
-      - name: Add Capacitor Android & configure Kotlin
+      - name: Add Capacitor Android & fix filesystem module
         run: |
           npm install --legacy-peer-deps @capacitor/core @capacitor/cli @capacitor/android
           npx cap add android
@@ -79,7 +79,7 @@ jobs:
             if (fs.existsSync(rootGradlePath)) {
               let rootGradle = fs.readFileSync(rootGradlePath, "utf8");
               if (!rootGradle.includes("kotlin-gradle-plugin")) {
-                const header = `buildscript {\n    repositories {\n        google()\n        mavenCentral()\n    }\n    dependencies {\n        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.0"\n    }\n}\n\n`;
+                const header = `buildscript {\n    repositories {\n        google()\n        mavenCentral()\n    }\n    dependencies {\n        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.20"\n    }\n}\n\n`;
                 fs.writeFileSync(rootGradlePath, header + rootGradle);
               }
             }
@@ -90,10 +90,11 @@ jobs:
               if (!fsGradle.includes("kotlin-android")) {
                 fsGradle = "apply plugin: \x27kotlin-android\x27\n" + fsGradle;
               }
+              fsGradle = fsGradle.replace(/kotlin\s*\{[\s\S]*?\n\}/m, "");
               if (!fsGradle.includes("kotlin-stdlib")) {
                 fsGradle = fsGradle.replace(
                   /dependencies\s*\{/,
-                  "dependencies {\n    implementation \"org.jetbrains.kotlin:kotlin-stdlib:2.1.0\""
+                  "dependencies {\n    implementation \"org.jetbrains.kotlin:kotlin-stdlib:2.2.20\""
                 );
               }
               fs.writeFileSync(fsPluginGradlePath, fsGradle);
