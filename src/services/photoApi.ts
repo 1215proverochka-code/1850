@@ -373,5 +373,4 @@ export async function analyzeBatteryTablePhoto(
   }
 
   return analyzeBatteryTablePhotoLocally(imageBase64, mimeType);
-        }
-              
+}
